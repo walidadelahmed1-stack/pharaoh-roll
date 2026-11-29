@@ -13,4 +13,5 @@ Original 3D rolling-ball game with a Pharaonic theme, 20 levels. Plain WebGL, no
 - Google sign-in and cloud save use Firebase project `untangling-the-threads` (Firestore collection `pharaohRoll/{uid}`).
 - Ads (AdMob) run only inside the Android app, never on the web page. Currently Google demo ads. See `admob.json` and `src/ads-config.js` to switch to real ad units.
 - Native Google sign-in needs `google-services.json` in the repo root (Firebase Android app `com.walidadel.pharaohroll` with the SHA-1 of `pharaoh-sideload.keystore`).
-- `pharaoh-sideload.keystore` is a simple sideload signing key kept in the repo so new builds update old installs. Use a private key before any Play Store release.
+- Release builds are signed with a private keystore stored in the Actions secrets `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_PASSWORD` (alias `pharaoh-release`). Without them the build falls back to the old `pharaoh-sideload.keystore`.
+- The in-game store (skins, trails) uses coins earned by playing, with an optional rewarded ad. No real-money purchases.

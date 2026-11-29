@@ -50,3 +50,13 @@ html, body { margin:0; height:100%; background:#0d1c2c; color:#f6efe2; font-fami
 .foot { margin-top:10px; font-size:12px; color:rgba(246,239,226,.6); }
 .foot a { color:#f8dc8a; }
 .toast { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(24px + var(--safe-b)); max-width:90%; padding:10px 14px; border-radius:12px; background:rgba(0,0,0,.8); color:#fff; font-size:13px; text-align:center; z-index:5; }
+
+.sw-ruby { background:radial-gradient(circle at 34% 28%,#ff9a9a,#c2253a 55%,#6d0f1d); }
+.sw-emerald { background:radial-gradient(circle at 34% 28%,#a6ffd0,#1fa866 55%,#0a5a38); }
+.sw-obsidian { background:radial-gradient(circle at 34% 28%,#6a6a7c,#25252f 58%,#0b0b10); border:1px solid #e2b242; }
+.tr-none { background:transparent; border:2px dashed rgba(255,255,255,.35); }
+.tr-tr-sand { background:linear-gradient(90deg,transparent,#e2c897); }
+.tr-tr-gold { background:radial-gradient(circle,#fff3c9,#e8b93f 60%,transparent 75%); }
+.tr-tr-nile { background:radial-gradient(circle,#bfeaff,#2f9be0 60%,transparent 75%); }
+.tr-tr-flame { background:radial-gradient(circle,#ffe08a,#ff7a1a 60%,transparent 75%); }
+.skins { grid-template-columns:repeat(3,1fr); }

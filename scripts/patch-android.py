@@ -37,28 +37,40 @@ for d, px in [('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxh
     for n in ('ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png'):
         im.save(p + '/' + n)
 
-# 3) signing: use the repo's sideload keystore (stable key so new builds update old installs)
+# 3) signing: private release keystore from GitHub Actions secrets (never stored in the repo).
+# Without the secrets it falls back to the old sideload key so a build never breaks.
+import base64 as _b64
 import shutil as _sh
-_sh.copy('pharaoh-sideload.keystore', app + '/pharaoh.keystore')
 gp = app + '/build.gradle'
 g = open(gp, encoding='utf-8').read()
+ks_b64 = os.environ.get('ANDROID_KEYSTORE_B64', '').strip()
+if ks_b64 and os.environ.get('ANDROID_KEYSTORE_PASSWORD'):
+    open(app + '/pharaoh.keystore', 'wb').write(_b64.b64decode(ks_b64))
+    store_pw = "System.getenv('ANDROID_KEYSTORE_PASSWORD')"
+    key_alias = "'pharaoh-release'"
+    print('signing with the private release keystore')
+else:
+    _sh.copy('pharaoh-sideload.keystore', app + '/pharaoh.keystore')
+    store_pw = "'pharaoh-sideload'"
+    key_alias = "'pharaoh'"
+    print('WARNING: release secrets missing, signing with the sideload keystore')
 if 'pharaohSign' not in g:
-    g += '''
+    g += """
 
 android {
     signingConfigs {
         pharaohSign {
             storeFile file('pharaoh.keystore')
-            storePassword 'pharaoh-sideload'
-            keyAlias 'pharaoh'
-            keyPassword 'pharaoh-sideload'
+            storePassword %s
+            keyAlias %s
+            keyPassword %s
         }
     }
     buildTypes {
         release { signingConfig signingConfigs.pharaohSign }
     }
 }
-'''
+""" % (store_pw, key_alias, store_pw)
     open(gp, 'w', encoding='utf-8').write(g)
 
 # 4) version from the run number so each build can update the previous one

@@ -7,7 +7,7 @@ import {
 import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { Capacitor } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
-import { clean } from './store.js';
+import { clean, packSkin } from './store.js';
 
 const firebaseConfig = {
     projectId: 'untangling-the-threads',
@@ -71,7 +71,7 @@ export async function push(uid, data) {
     await setDoc(doc(db, COLLECTION, uid), {
         coins: d.coins,
         maxLevel: d.maxLevel,
-        skin: d.skin,
+        skin: packSkin(d),
         owned: d.owned,
         updatedAt: serverTimestamp(),
     });

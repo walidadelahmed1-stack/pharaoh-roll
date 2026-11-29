@@ -16,6 +16,15 @@ const SKINS = {
     gold: { uv: 'gold', tint: [1.16, 1.02, 0.78] },
     lapis: { uv: 'glyph', tint: [1.0, 1.0, 1.0] },
     sand: { uv: 'sand', tint: [1.05, 0.96, 0.86] },
+    ruby: { uv: 'gold', tint: [1.35, 0.42, 0.42] },
+    emerald: { uv: 'gold', tint: [0.5, 1.15, 0.62] },
+    obsidian: { uv: 'glyph', tint: [0.38, 0.38, 0.46] },
+};
+const TRAILS = {
+    'tr-sand': { tint: [1.1, 0.95, 0.72], size: 0.34 },
+    'tr-gold': { tint: [1.5, 1.2, 0.55], size: 0.3 },
+    'tr-nile': { tint: [0.35, 0.85, 1.6], size: 0.34 },
+    'tr-flame': { tint: [1.8, 0.62, 0.18], size: 0.4 },
 };
 
 function makeAudio() {
@@ -92,6 +101,14 @@ export function createGame(container, options) {
         b.sphere(0, 0, 0, 1, 22, 14, SKINS[key].tint, UV[SKINS[key].uv]);
         ballMeshes[key] = renderer.mesh(b);
     }
+    const trailMeshes = {};
+    for (const key of Object.keys(TRAILS)) {
+        const b = new Builder();
+        b.sphere(0, 0, 0, 1, 10, 7, TRAILS[key].tint, UV.gold);
+        trailMeshes[key] = renderer.mesh(b);
+    }
+    let trail = 'none';
+    const trailPts = [];
     const coinB = new Builder();
     coinB.cylinder(0, 0, 0, 1, 0.16, 18, [1.2, 1.05, 0.75], UV.gold, [1.25, 1.1, 0.8]);
     const coinMesh = renderer.mesh(coinB);
@@ -176,6 +193,7 @@ export function createGame(container, options) {
         P.rollLat = 0;
         shake = 0;
         fallTimer = 0;
+        trailPts.length = 0;
         // place the camera behind the start immediately
         const c0 = sampleAt(level, 1.5);
         cam.pos = [c0.x - c0.tx * 8, c0.y + 4.2, c0.z - c0.tz * 8];
@@ -272,8 +290,8 @@ export function createGame(container, options) {
         P.invuln = Math.max(0, P.invuln - dt);
 
         const prevU = P.u;
-        P.steer = damp(P.steer, P.steerTarget, 17, dt);
-        const lateral = 6.4 + P.speed * 0.28;
+        P.steer = damp(P.steer, P.steerTarget, 22, dt);
+        const lateral = 7.2 + P.speed * 0.3;
         P.u += P.steer * lateral * dt;
 
         const sm = sampleAt(level, P.s);
@@ -519,6 +537,25 @@ export function createGame(container, options) {
         const bp = frameAt(sm, P.u, BALL_R);
         mat4FromRotation(tmpModel, bp[0], bp[1] + Math.max(P.h, -3), bp[2], P.roll, BALL_R);
         renderer.draw(ballMeshes[skin], tmpModel, 1);
+
+        // ball trail (cosmetic, bought in the store): puffs that drift up and sideways behind the ball
+        if (trail !== 'none' && trailMeshes[trail]) {
+            const by = bp[1] + Math.max(P.h, -3);
+            const lp = trailPts[trailPts.length - 1];
+            if (mode === 'running' && (!lp || Math.hypot(lp[0] - bp[0], lp[1] - by, lp[2] - bp[2]) > 0.45)) {
+                trailPts.push([bp[0], by, bp[2], (Math.random() - 0.5) * 1.1, sm.rx, sm.ry, sm.rz]);
+                if (trailPts.length > 11) trailPts.shift();
+            }
+            const T = TRAILS[trail];
+            for (let i = 0; i < trailPts.length - 1; i++) {
+                const f = (i + 1) / trailPts.length;
+                const q = trailPts[i];
+                const age = 1 - f;
+                const px = q[0] + q[4] * q[3] * (0.4 + age) , py = q[1] + age * 0.9 + 0.05, pz = q[2] + q[6] * q[3] * (0.4 + age);
+                mat4FromRotation(tmpModel, px + q[5] * q[3] * age, py, pz, P.roll, T.size * 0.36 * (0.5 + f * 0.9));
+                renderer.draw(trailMeshes[trail], tmpModel, 0.25 + f * 0.65);
+            }
+        }
     }
 
     // ---- input ----
@@ -549,9 +586,9 @@ export function createGame(container, options) {
         const dx = e.clientX - downX;
         const dy = e.clientY - downY;
         // +u renders on the left of the screen, so a rightward drag must give a negative target
-        P.steerTarget = clamp(-dx / (w * 0.10), -1, 1);
+        P.steerTarget = clamp(-dx / (w * 0.07), -1, 1);
         // dragging up runs forward, dragging down backs up; distance is the speed
-        P.throttle = clamp(-dy / (h * 0.18), -1, 1);
+        P.throttle = clamp(-dy / (h * 0.13), -1, 1);
         e.preventDefault();
     }
 
@@ -656,6 +693,7 @@ export function createGame(container, options) {
         step,
         render,
         resize,
+        setTrail(id) { trail = TRAILS[id] ? id : 'none'; trailPts.length = 0; },
         setSkin(id) { if (ballMeshes[id]) skin = id; },
         setSkinAndRender(id) { if (ballMeshes[id]) { skin = id; render(); } },
         setMuted(v) { audio.setMuted(v); },

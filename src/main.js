@@ -1,5 +1,5 @@
 import { createGame } from './game/game.js';
-import { SKINS, MAX_LEVEL, load, save, merge } from './store.js';
+import { SKINS, TRAILS, MAX_LEVEL, load, save, merge } from './store.js';
 import * as cloud from './cloud.js';
 import * as ads from './ads.js';
 
@@ -20,6 +20,7 @@ let data = load();
 let user = null;
 let syncing = '';
 let result = null;
+let view = 'menu';
 let mode = 'idle';
 let curLevel = 1;
 let hintOn = true;
@@ -67,11 +68,6 @@ function menuHtml() {
         const locked = n > data.maxLevel;
         return `<button class="lvl${locked ? ' locked' : ''}${n === lv ? ' cur' : ''}" data-lvl="${n}" ${locked ? 'disabled' : ''}>${locked ? '🔒' : AR(n)}</button>`;
     }).join('');
-    const skins = SKINS.map((s) => {
-        const own = data.owned.indexOf(s.id) >= 0;
-        const act = data.skin === s.id;
-        return `<button class="skin${act ? ' active' : ''}" data-skin="${s.id}"><span class="swatch sw-${s.id}"></span><span class="sk-name">${s.name}</span><span class="sk-cost">${own ? (act ? 'مختارة' : 'متاحة') : AR(s.cost) + ' 🪙'}</span></button>`;
-    }).join('');
     return `<div class="panel menu">
       <h1 class="title">الكرة الفرعونية</h1>
       <p class="sub">كرة ذهبية بتجري على مسارات خشب طايرة فوق الصحرا</p>
@@ -79,12 +75,36 @@ function menuHtml() {
       <button class="btn primary" data-lvl="${lv}">${lv > 1 ? 'كمّل من المستوى ' + AR(lv) : 'ابدأ اللعب'}</button>
       <div class="sec">المستويات</div>
       <div class="grid">${grid}</div>
-      <div class="sec">سكنات الكرة</div>
-      <div class="skins">${skins}</div>
+      <button class="btn gold" data-act="store">🛒 المتجر: كور وآثار</button>
       <div class="sec">الحساب</div>
       ${accountBlock()}
       <p class="how">اسحب صباعك لفوق عشان تجري وتحت عشان ترجع لورا، ولف يمين وشمال. قد ما تبعد صباعك السرعة تزيد، ولما تشيله الكورة بتقف.</p>
       <div class="foot"><a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>${ads.adsAvailable() ? ' · <button class="link" data-act="adprivacy">خيارات الإعلانات</button>' : ''}</div>
+    </div>`;
+}
+
+function storeHtml() {
+    const skins = SKINS.map((s) => {
+        const own = data.owned.indexOf(s.id) >= 0;
+        const act = data.skin === s.id;
+        return `<button class="skin${act ? ' active' : ''}" data-skin="${s.id}"><span class="swatch sw-${s.id}"></span><span class="sk-name">${s.name}</span><span class="sk-cost">${own ? (act ? 'مختارة' : 'متاحة') : AR(s.cost) + ' 🪙'}</span></button>`;
+    }).join('');
+    const trails = TRAILS.map((t) => {
+        const own = t.id === 'none' || data.owned.indexOf(t.id) >= 0;
+        const act = data.trail === t.id;
+        return `<button class="skin${act ? ' active' : ''}" data-trail="${t.id}"><span class="swatch tr-${t.id}"></span><span class="sk-name">${t.name}</span><span class="sk-cost">${own ? (act ? 'مختار' : 'متاح') : AR(t.cost) + ' 🪙'}</span></button>`;
+    }).join('');
+    const earn = ads.adsAvailable() ? `<button class="btn gold" data-act="earn">🎬 شوف إعلان واكسب ${AR(50)} عملة</button>` : '';
+    return `<div class="panel menu">
+      <h1 class="title">المتجر</h1>
+      <div class="bank">رصيدك: <b>${AR(data.coins)}</b> 🪙</div>
+      <p class="sub">العملات بتجمعها وانت بتلعب. مفيش دفع بفلوس حقيقية.</p>
+      ${earn}
+      <div class="sec">الكور</div>
+      <div class="skins">${skins}</div>
+      <div class="sec">الآثار ورا الكورة</div>
+      <div class="skins">${trails}</div>
+      <button class="btn primary" data-act="menu">رجوع</button>
     </div>`;
 }
 
@@ -111,13 +131,14 @@ function renderOverlay() {
     if (mode === 'running' || mode === 'falling') { o.hidden = true; o.innerHTML = ''; return; }
     o.hidden = false;
     const scroll = o.querySelector('.panel') ? o.querySelector('.panel').scrollTop : 0;
-    o.innerHTML = result ? resultHtml() : menuHtml();
+    o.innerHTML = result ? resultHtml() : view === 'store' ? storeHtml() : menuHtml();
     const p = o.querySelector('.panel');
     if (p && scroll) p.scrollTop = scroll;
 }
 
 function start(lv) {
     result = null;
+    view = 'menu';
     hintOn = true;
     curLevel = lv;
     ads.hideBanner();
@@ -126,6 +147,7 @@ function start(lv) {
 
 function toMenu() {
     result = null;
+    view = 'menu';
     mode = 'idle';
     renderOverlay();
     ads.showBanner();
@@ -151,7 +173,7 @@ async function afterLogin(u) {
         save(data);
         await cloud.push(u.uid, data);
         syncing = 'ok';
-        if (game) game.setSkin(data.skin);
+        if (game) { game.setSkin(data.skin); game.setTrail(data.trail); }
         toast('تم تسجيل الدخول وتحميل تقدمك');
     } catch (e) {
         syncing = 'err';
@@ -178,7 +200,29 @@ root.addEventListener('click', async (e) => {
         renderOverlay();
         return;
     }
+    if (b.dataset.trail) {
+        const t = TRAILS.find((x) => x.id === b.dataset.trail);
+        if (!t) return;
+        if (t.id !== 'none' && data.owned.indexOf(t.id) < 0) {
+            if (data.coins < t.cost) { toast('رصيدك مش كفاية'); return; }
+            data.coins -= t.cost;
+            data.owned.push(t.id);
+        }
+        data.trail = t.id;
+        game.setTrail(t.id);
+        persist();
+        renderOverlay();
+        return;
+    }
     const act = b.dataset.act;
+    if (act === 'store') { view = 'store'; renderOverlay(); return; }
+    if (act === 'earn') {
+        b.disabled = true;
+        const ok = await ads.showRewarded();
+        if (ok) { data.coins += 50; persist(); toast('اتضاف ٥٠ عملة'); } else toast('الإعلان مش جاهز دلوقتي');
+        renderOverlay();
+        return;
+    }
     if (act === 'login') login();
     else if (act === 'logout') { await cloud.logout(); toast('خرجت من الحساب. تقدمك لسه على الجهاز.'); }
     else if (act === 'menu') toMenu();
@@ -223,6 +267,7 @@ function setup() {
             },
             onFinish: (r) => {
                 result = { level: r.level, coins: r.coins, failed: !!r.failed };
+                if (r.failed && r.coins > 1) { data.coins += Math.floor(r.coins / 2); persist(); }
                 if (!r.failed) {
                     data.coins += r.coins;
                     data.maxLevel = Math.max(data.maxLevel, r.level + 1);
@@ -235,6 +280,7 @@ function setup() {
             onEvent: (ev) => { if (ev.type === 'coin' && hintOn) { hintOn = false; $('hint').hidden = true; } },
         });
         game.setSkin(data.skin);
+        game.setTrail(data.trail);
         window.__game = game;
     } catch (e) {
         $('overlay').hidden = false;
