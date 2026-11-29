@@ -1,0 +1,84 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build web game
+        run: npm run build
+
+      - name: Create Android project
+        run: npx cap add android
+
+      - name: Patch Android project (ads id, icon, signing)
+        run: |
+          pip install pillow
+          python3 scripts/patch-android.py
+
+      - name: Sync web files into Android
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: ./android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Rename APK
+        run: |
+          mkdir -p out
+          APK=$(find android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          cp "$APK" out/PharaohRoll.apk
+          ls -la out
+
+      - name: Verify APK signature
+        run: |
+          AS=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)
+          $AS verify --print-certs -v out/PharaohRoll.apk | grep -iE "Verifies|sha-1|Number of signers|Verified using v2"
+          $AS verify --print-certs out/PharaohRoll.apk | head -20
+          $AAPT dump badging out/PharaohRoll.apk | grep -E "^package:|application-debuggable" || echo "not debuggable"
+          unzip -l out/PharaohRoll.apk | grep -iE "keystore|\.jks|\.p12|\.b64" || echo "no keystore inside apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PharaohRoll-APK
+          path: out/PharaohRoll.apk
+          retention-days: 60
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        continue-on-error: true
+        with:
+          tag_name: apk-latest
+          name: "الكرة الفرعونية - APK (build ${{ github.run_number }})"
+          body: "حمّل ملف PharaohRoll.apk وثبّته على التليفون."
+          files: out/PharaohRoll.apk
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
