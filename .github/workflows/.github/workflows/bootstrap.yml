@@ -8,11 +8,10 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack bundle.zip into the repo and commit
+      - name: Unpack the bundle into the repo and commit
         run: |
-          unzip -o bundle.zip
-          rm bundle.zip
-          rm -f build-android.yml
+          unzip -o 1-bundle.zip
+          rm 1-bundle.zip 3-build-android.yml
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
           git add -A
