@@ -259,12 +259,12 @@ export function createGame(container, options) {
     }
 
     function updateRunning(dt) {
-        const base = (8.2 + level.num * 0.3) * P.speedMul;
+        const base = (8.2 + Math.min(level.num, 42) * 0.3) * P.speedMul;
         let target = base * P.throttle;
         if (P.throttle < 0) target *= 0.55;
         if (P.boost > 0) target = Math.max(target * 1.55, base);
         else if (P.slow > 0) target *= 0.5;
-        const rate = Math.abs(P.throttle) > 0.02 ? 6.5 : 2.4;
+        const rate = Math.abs(P.throttle) > 0.02 ? 9 : 2.8;
         P.speed = damp(P.speed, target, rate, dt);
         P.s = Math.max(0.6, P.s + P.speed * dt);
         P.boost = Math.max(0, P.boost - dt);
@@ -272,8 +272,8 @@ export function createGame(container, options) {
         P.invuln = Math.max(0, P.invuln - dt);
 
         const prevU = P.u;
-        P.steer = damp(P.steer, P.steerTarget, 11, dt);
-        const lateral = 5.4 + P.speed * 0.24;
+        P.steer = damp(P.steer, P.steerTarget, 17, dt);
+        const lateral = 6.4 + P.speed * 0.28;
         P.u += P.steer * lateral * dt;
 
         const sm = sampleAt(level, P.s);
@@ -549,9 +549,9 @@ export function createGame(container, options) {
         const dx = e.clientX - downX;
         const dy = e.clientY - downY;
         // +u renders on the left of the screen, so a rightward drag must give a negative target
-        P.steerTarget = clamp(-dx / (w * 0.17), -1, 1);
+        P.steerTarget = clamp(-dx / (w * 0.10), -1, 1);
         // dragging up runs forward, dragging down backs up; distance is the speed
-        P.throttle = clamp(-dy / (h * 0.3), -1, 1);
+        P.throttle = clamp(-dy / (h * 0.18), -1, 1);
         e.preventDefault();
     }
 

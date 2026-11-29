@@ -63,18 +63,20 @@ function nearestDeckS(level, s) {
 }
 
 export function buildLevel(num) {
-    const levelNum = clamp(Math.round(num) || 1, 1, LEVEL_COUNT);
+    const levelNum = Math.max(1, Math.min(100000, Math.round(num) || 1)); // endless: after the 20 hand-tuned levels, difficulty keeps rising
     const rnd = mulberry32(9173 + levelNum * 7919);
-    const k = (levelNum - 1) / 19;
-    const baseW = 3.5 - k * 1.5; // wide sweeping roads, tightening with level
+    const k = Math.min(1, (levelNum - 1) / 19);
+    const over = Math.max(0, Math.min(40, levelNum - 20)); // extra difficulty past level 20
+    const dn = Math.min(levelNum, 60);
+    const baseW = Math.max(1.3, 3.5 - k * 1.5 - over * 0.006); // wide sweeping roads, tightening with level
 
     // ---- plan the road ----
     // long winding elevated track: wide sweeps, switchbacks, slopes, thin bridges, split lanes
     const segs = [{ kind: 'straight', len: 22, w: baseW }];
-    let remaining = 250 + levelNum * 25;
+    let remaining = 250 + Math.min(levelNum, 28) * 25;
     const totalPlan = remaining;
     let lastKind = 'straight';
-    const loopCount = levelNum < 3 ? 0 : 1 + Math.floor((levelNum - 3) / 7);
+    const loopCount = levelNum < 3 ? 0 : Math.min(4, 1 + Math.floor((levelNum - 3) / 7));
     let loopsDone = 0;
     const bridgeW = Math.max(1.05, baseW * (0.58 - k * 0.1));
     while (remaining > 0) {
@@ -233,7 +235,7 @@ export function buildLevel(num) {
 
     // ---- obstacles ----
     const obstacles = [];
-    const count = Math.min(42, 7 + Math.floor(levelNum * 1.9));
+    const count = Math.min(42 + Math.floor(over * 0.6), 7 + Math.floor(levelNum * 1.9));
     for (let i = 0; i < count; i++) {
         const os = 42 + ((i + 0.6) / count) * (level.length - 80) + (rnd() - 0.5) * 8;
         const sm = sampleAt(level, os);
@@ -244,13 +246,13 @@ export function buildLevel(num) {
         const kind = rnd();
         if (levelNum >= 4 && kind < 0.22) {
             // gate: a wall across the road with one clear lane
-            const gapHalf = Math.max(0.78, 1.2 - k * 0.42);
+            const gapHalf = Math.max(0.7, 1.2 - k * 0.42 - over * 0.004);
             const lane = rnd() < 0.5 ? -1 : 1;
             obstacles.push({ type: 'gate', s: os, u: lane * (sm.w - gapHalf - 0.2), gapHalf, w: sm.w, r: 0.6 });
         } else if (levelNum >= 2 && kind < 0.44) {
-            obstacles.push({ type: 'bar', s: os, u: 0, speed: (rnd() < 0.5 ? -1 : 1) * (1.3 + levelNum * 0.13), phase: rnd() * 6.28, half: sm.w * 0.94, r: 0.42 });
+            obstacles.push({ type: 'bar', s: os, u: 0, speed: (rnd() < 0.5 ? -1 : 1) * (1.3 + dn * 0.13), phase: rnd() * 6.28, half: sm.w * 0.94, r: 0.42 });
         } else if (levelNum >= 3 && kind < 0.68) {
-            obstacles.push({ type: 'spike', s: os, u: (rnd() - 0.5) * sm.w * 0.6, amp: sm.w * 0.62, speed: 1.2 + levelNum * 0.11 + rnd() * 0.6, phase: rnd() * 6.28, r: 0.62 });
+            obstacles.push({ type: 'spike', s: os, u: (rnd() - 0.5) * sm.w * 0.6, amp: sm.w * 0.62, speed: 1.2 + dn * 0.11 + rnd() * 0.6, phase: rnd() * 6.28, r: 0.62 });
         } else {
             // crate hugs one side, always leaving a lane of about 2 units on the other
             const side = rnd() < 0.5 ? -1 : 1;
@@ -262,7 +264,7 @@ export function buildLevel(num) {
 
     // ---- boost pads ----
     const boosts = [];
-    const boostCount = 2 + Math.floor(levelNum / 3);
+    const boostCount = 2 + Math.floor(Math.min(levelNum, 30) / 3);
     for (let i = 0; i < boostCount; i++) {
         const bs = 55 + ((i + 0.5) / boostCount) * (level.length - 110) + (rnd() - 0.5) * 10;
         const sm = sampleAt(level, bs);

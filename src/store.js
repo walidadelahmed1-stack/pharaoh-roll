@@ -20,7 +20,7 @@ export function clean(raw) {
     const skin = owned.indexOf(raw.skin) >= 0 ? raw.skin : 'gold';
     return {
         coins: Math.max(0, Math.min(1000000, Math.floor(Number(raw.coins) || 0))),
-        maxLevel: Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(raw.maxLevel) || 1))),
+        maxLevel: Math.max(1, Math.min(100000, Math.floor(Number(raw.maxLevel) || 1))),
         skin,
         owned,
         updatedAt: Number(raw.updatedAt) || 0,

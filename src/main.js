@@ -62,7 +62,7 @@ function accountBlock() {
 
 function menuHtml() {
     const lv = data.maxLevel;
-    const grid = Array.from({ length: MAX_LEVEL }, (_, i) => {
+    const grid = Array.from({ length: Math.max(MAX_LEVEL, data.maxLevel + 5) }, (_, i) => {
         const n = i + 1;
         const locked = n > data.maxLevel;
         return `<button class="lvl${locked ? ' locked' : ''}${n === lv ? ' cur' : ''}" data-lvl="${n}" ${locked ? 'disabled' : ''}>${locked ? '🔒' : AR(n)}</button>`;
@@ -91,11 +91,11 @@ function menuHtml() {
 function resultHtml() {
     const r = result;
     if (!r.failed) {
-        const last = r.level >= MAX_LEVEL;
+        const last = false;
         const dbl = ads.adsAvailable() && !r.doubled && r.coins > 0
             ? `<button class="btn gold" data-act="double">ضاعف العملات (شوف إعلان) 🎬</button>` : '';
         return `<div class="panel"><h2 class="title">${last ? 'خلصت اللعبة كلها! 🏆' : 'خلصت المستوى ' + AR(r.level)}</h2>
-        <p class="sub">جمعت ${AR(r.coins)} عملة${r.doubled ? ' (مضاعفة)' : ''}. المستوى الجاي أصعب.</p>
+        <p class="sub">جمعت ${AR(r.coins)} عملة${r.doubled ? ' (مضاعفة)' : ''}. المستويات مالهاش نهاية، وكل مستوى أصعب.</p>
         ${last ? '' : `<button class="btn primary" data-lvl="${r.level + 1}">المستوى ${AR(r.level + 1)}</button>`}
         ${dbl}
         <button class="btn" data-act="menu">القائمة</button></div>`;
@@ -210,7 +210,7 @@ function setup() {
                 $('hint').hidden = !(playing && hintOn);
                 if (playing) {
                     $('progFill').style.width = Math.round(s.progress * 100) + '%';
-                    $('hudLevel').textContent = 'المستوى ' + AR(s.level) + '/' + AR(MAX_LEVEL);
+                    $('hudLevel').textContent = 'المستوى ' + AR(s.level) + '';
                     $('hudCoins').textContent = '🪙 ' + AR(s.coins);
                     $('hudHearts').textContent = HEARTS(s.hearts);
                     const t = s.throttle || 0;
@@ -225,7 +225,7 @@ function setup() {
                 result = { level: r.level, coins: r.coins, failed: !!r.failed };
                 if (!r.failed) {
                     data.coins += r.coins;
-                    data.maxLevel = Math.max(data.maxLevel, Math.min(MAX_LEVEL, r.level + 1));
+                    data.maxLevel = Math.max(data.maxLevel, r.level + 1);
                     persist();
                     ads.maybeInterstitial();
                 }
