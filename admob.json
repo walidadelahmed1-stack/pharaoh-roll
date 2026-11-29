@@ -1,7 +1,12 @@
 {
   "_note": "mode test = Google demo ads (safe, no revenue). For real ads: create this app in AdMob, put its app id and 3 ad unit ids under live, set mode to live, and put the same 3 unit ids in src/ads-config.js (real) with live true.",
-  "mode": "test",
-  "live": { "appId": "", "banner": "", "interstitial": "", "rewarded": "" },
+  "mode": "live",
+  "live": {
+    "appId": "ca-app-pub-5782293160806349~7724463760",
+    "banner": "ca-app-pub-5782293160806349/3869559791",
+    "interstitial": "ca-app-pub-5782293160806349/6224260393",
+    "rewarded": "ca-app-pub-5782293160806349/7954372905"
+  },
   "test": {
     "appId": "ca-app-pub-3940256099942544~3347511713",
     "banner": "ca-app-pub-3940256099942544/6300978111",
