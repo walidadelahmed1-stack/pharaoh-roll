@@ -1,0 +1,10 @@
+{
+  "appId": "com.walidadel.pharaohroll",
+  "appName": "الكرة الفرعونية",
+  "webDir": "docs",
+  "backgroundColor": "#0d1c2c",
+  "server": { "androidScheme": "https" },
+  "plugins": {
+    "FirebaseAuthentication": { "skipNativeAuth": true, "providers": ["google.com"] }
+  }
+}

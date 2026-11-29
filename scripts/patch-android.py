@@ -1,0 +1,71 @@
+# Runs in GitHub Actions after npx cap add android. Sets AdMob app id, icon, signing.
+import base64, json, os, re, shutil, sys
+
+root = os.getcwd()
+raw = json.load(open('admob.json'))
+cfg = raw['live'] if raw.get('mode') == 'live' else raw['test']
+app = 'android/app'
+
+# 1) AdMob app id in the manifest
+mp = app + '/src/main/AndroidManifest.xml'
+m = open(mp, encoding='utf-8').read()
+if 'com.google.android.gms.ads.APPLICATION_ID' not in m:
+    meta = '<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="%s"/>\n    </application>' % cfg['appId']
+    m = m.replace('</application>', meta, 1)
+if 'AD_ID' not in m:
+    m = m.replace('</manifest>', '    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />\n</manifest>')
+open(mp, 'w', encoding='utf-8').write(m)
+
+# 1b) Google sign-in: google-services.json + plugin flag
+if os.path.exists('google-services.json'):
+    shutil.copy('google-services.json', app + '/google-services.json')
+vp = 'android/variables.gradle'
+v = open(vp).read()
+if 'rgcfaIncludeGoogle' not in v:
+    v = v.replace('ext {', 'ext {\n    rgcfaIncludeGoogle = true', 1)
+    open(vp, 'w').write(v)
+
+# 2) launcher icon (replace default, drop adaptive xml so our full icon is used)
+from PIL import Image
+icon = Image.open('assets/icon.png').convert('RGBA')
+res = app + '/src/main/res'
+shutil.rmtree(res + '/mipmap-anydpi-v26', ignore_errors=True)
+for d, px in [('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)]:
+    p = '%s/mipmap-%s' % (res, d)
+    os.makedirs(p, exist_ok=True)
+    im = icon.resize((px, px), Image.LANCZOS)
+    for n in ('ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png'):
+        im.save(p + '/' + n)
+
+# 3) signing: use the repo's sideload keystore (stable key so new builds update old installs)
+import shutil as _sh
+_sh.copy('pharaoh-sideload.keystore', app + '/pharaoh.keystore')
+gp = app + '/build.gradle'
+g = open(gp, encoding='utf-8').read()
+if 'pharaohSign' not in g:
+    g += '''
+
+android {
+    signingConfigs {
+        pharaohSign {
+            storeFile file('pharaoh.keystore')
+            storePassword 'pharaoh-sideload'
+            keyAlias 'pharaoh'
+            keyPassword 'pharaoh-sideload'
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.pharaohSign }
+    }
+}
+'''
+    open(gp, 'w', encoding='utf-8').write(g)
+
+# 4) version from the run number so each build can update the previous one
+vc = os.environ.get('GITHUB_RUN_NUMBER', '1')
+g = open(gp, encoding='utf-8').read()
+g = re.sub(r'versionCode \d+', 'versionCode ' + vc, g)
+g = re.sub(r'versionName "[^"]*"', 'versionName "1.0.' + vc + '"', g)
+open(gp, 'w', encoding='utf-8').write(g)
+print('android project patched, build', vc)
+
