@@ -11,7 +11,7 @@ jobs:
       - name: Unpack the bundle into the repo and commit
         run: |
           unzip -o 1-bundle.zip
-          rm 1-bundle.zip 3-build-android.yml
+          rm -f 1-bundle.zip 3-build-android.yml 2-bootstrap.yml
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
           git add -A
