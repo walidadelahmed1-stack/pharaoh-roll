@@ -66,6 +66,16 @@ export async function pull(uid) {
     return clean({ coins: d.coins, maxLevel: d.maxLevel, skin: d.skin, owned: d.owned, updatedAt: ts });
 }
 
+const LIDO_API = 'https://lido-points.walid-adel-ahmed1.workers.dev';
+async function reportLevel(level) {
+    try {
+        const u = auth.currentUser;
+        if (!u) return;
+        const t = await u.getIdToken();
+        await fetch(LIDO_API + '/level', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ game: 'com.walidadel.pharaohroll', level }) });
+    } catch (e) { /* the store is optional */ }
+}
+
 export async function push(uid, data) {
     const d = clean(data);
     await setDoc(doc(db, COLLECTION, uid), {
@@ -75,4 +85,5 @@ export async function push(uid, data) {
         owned: d.owned,
         updatedAt: serverTimestamp(),
     });
+    reportLevel(d.maxLevel);
 }
