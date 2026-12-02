@@ -20,6 +20,13 @@ async function mod() {
 
 export function adsAvailable() { return native; }
 
+/** Retries ad setup after the app returns to the foreground, when it never succeeded. */
+export function retryAds() {
+    if (!native || ready) return;
+    initP = null;
+    initAds().then(() => { if (ready) showBanner(); }).catch(() => {});
+}
+
 export function initAds() {
     if (!native) return Promise.resolve();
     if (initP) return initP;
@@ -27,9 +34,16 @@ export function initAds() {
         try {
             const m = await mod();
             if (!m) return;
-            let info = await m.AdMob.requestConsentInfo();
-            if (info.isConsentFormAvailable && info.status === m.AdmobConsentStatus.REQUIRED) info = await m.AdMob.showConsentForm();
-            if (!info.canRequestAds) return;
+            // Only a *thrown* consent call is tolerated (fresh install / offline first run).
+            // A real "ads not allowed" answer still stops us.
+            let info = null;
+            try {
+                info = await m.AdMob.requestConsentInfo();
+                if (info.isConsentFormAvailable && info.status === m.AdmobConsentStatus.REQUIRED) info = await m.AdMob.showConsentForm();
+            } catch (consentErr) {
+                console.warn('Consent info unavailable, continuing:', consentErr);
+            }
+            if (info && !info.canRequestAds) return;
             await m.AdMob.initialize({ initializeForTesting: testing });
             ready = true;
             preload();
