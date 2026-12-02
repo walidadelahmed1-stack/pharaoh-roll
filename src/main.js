@@ -291,6 +291,8 @@ function setup() {
 setup();
 renderOverlay();
 ads.initAds().then(() => { if (mode === 'idle') ads.showBanner(); });
+document.addEventListener('resume', () => ads.retryAds());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ads.retryAds(); });
 cloud.finishRedirect();
 cloud.onUser((u) => {
     const was = user;
